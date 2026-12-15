@@ -316,7 +316,11 @@ export function ShareForm({
       const data = await res.json();
       if (!res.ok) {
         setStatus("err");
-        setMessage(data.error || "提交失败");
+        setMessage(
+          [data.error || "提交失败", data.detail ? `（${data.detail}）` : ""]
+            .filter(Boolean)
+            .join(""),
+        );
         return;
       }
       localStorage.setItem(UNLOCK_KEY, "1");

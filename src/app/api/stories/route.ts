@@ -115,6 +115,20 @@ export async function POST(request: Request) {
     if (err instanceof Error && err.message === "HONESTY_REQUIRED") {
       return NextResponse.json({ error: "请勾选诚信声明" }, { status: 400 });
     }
-    return NextResponse.json({ error: "提交失败，请稍后重试" }, { status: 500 });
+    console.error("[stories POST]", err);
+    const detail =
+      err && typeof err === "object" && "message" in err
+        ? String((err as { message: unknown }).message)
+        : err instanceof Error
+          ? err.message
+          : "unknown";
+    // 便于排查：密钥未生效、表未建、新密钥格式不兼容等
+    return NextResponse.json(
+      {
+        error: "提交失败，请稍后重试",
+        detail: detail.slice(0, 300),
+      },
+      { status: 500 },
+    );
   }
 }
