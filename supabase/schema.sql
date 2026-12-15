@@ -42,5 +42,10 @@ create index if not exists reports_story_id_idx on reports (story_id);
 alter table stories enable row level security;
 alter table reports enable row level security;
 
+-- 授权（否则会出现 permission denied for table stories）
+grant usage on schema public to postgres, anon, authenticated, service_role;
+grant all on table public.stories to postgres, anon, authenticated, service_role;
+grant all on table public.reports to postgres, anon, authenticated, service_role;
+grant usage, select on all sequences in schema public to postgres, anon, authenticated, service_role;
+
 -- 访客不直接碰表；网站用 service_role 在服务端读写
--- 如需额外策略可之后再加
