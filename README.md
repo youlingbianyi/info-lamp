@@ -21,7 +21,25 @@ npm run dev
 - 五套模板问题
 - 示例种子故事
 
-投稿数据本地写在 `data/entries.json`（自动生成）。
+投稿数据：未配置 Supabase 时写在 `data/entries.json`；配置后写入云数据库。
+
+## 连接 Supabase（线上存稿）
+
+1. 在 Supabase 项目里打开 **SQL Editor** → New query  
+2. 粘贴并运行仓库里的 [`supabase/schema.sql`](supabase/schema.sql)  
+3. 打开 **Project Settings → API**，复制：  
+   - Project URL  
+   - `service_role` secret（不要公开）  
+4. 本地创建 `info-lamp/.env.local`（可参考 `.env.example`）：
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=你的service_role
+ADMIN_KEY=换成很长的随机串
+```
+
+5. Vercel → 项目 → **Settings → Environment Variables** 填同样三项（Production / Preview 都勾上）  
+6. 推送代码后 **Redeploy**（Deployments → 最新一次 → Redeploy）
 
 ## 真实度 / 审核
 
@@ -47,14 +65,16 @@ curl -X POST "http://localhost:3000/api/admin?key=local-dev-key" -H "Content-Typ
 4. 得到免费域名：`https://你的项目名.vercel.app`  
 5. 把这个链接写进 B 站 / 抖音 / YouTube 简介  
 
-> 注意：Vercel 无服务器磁盘持久化，`data/entries.json` **线上不适合长期存稿**。本地够用；上线后建议接 [Supabase](https://supabase.com) 免费 Postgres（下一步可再加）。现阶段可用：本地收集 + 你定期导出，或先把表单接到飞书/邮箱做过渡。
+线上地址示例：`https://be-stronger-today.vercel.app`
 
-### 环境变量（可选）
+### 环境变量
 
-在 Vercel / 本地 `.env.local`：
+见上文「连接 Supabase」。至少应有：
 
 ```env
-ADMIN_KEY=换成你自己的长随机串
+NEXT_PUBLIC_SUPABASE_URL=...
+SUPABASE_SERVICE_ROLE_KEY=...
+ADMIN_KEY=...
 ```
 
 ## 功能对照
@@ -68,7 +88,7 @@ ADMIN_KEY=换成你自己的长随机串
 | 分享链接 | ✅ Web Share / 复制 |
 | 邮件草稿 | ✅ mailto |
 | 手机+电脑 | ✅ 响应式 |
-| 入库 | ✅ 本地 JSON；线上建议再接 Supabase |
+| 入库 | ✅ 本地 JSON / Supabase（配环境变量后） |
 | 分享后可见他人全文 | ✅ localStorage 解锁 |
 | 权限审核 | ✅ 管理员 approve 接口 |
 
