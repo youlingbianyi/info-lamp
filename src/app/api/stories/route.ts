@@ -1,0 +1,120 @@
+import { NextResponse } from "next/server";
+import { templates, type TemplateId } from "@/content/site";
+import { resolveTopicParam } from "@/lib/attribution";
+import { createStory, listStories } from "@/lib/store";
+import { toPublicStory } from "@/lib/trust";
+
+const topicIds = new Set(templates.map((t) => t.id));
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const unlocked = searchParams.get("unlocked") === "1";
+  const topic = resolveTopicParam(searchParams.get("topic"));
+  const stories = await listStories({ topic });
+
+  if (unlocked) {
+    return NextResponse.json({
+      stories: stories.map((s) => toPublicStory(s)),
+      unlocked: true,
+    });
+  }
+
+  const teaser = stories.map((s) =>
+    toPublicStory(s, {
+      body:
+        s.id === "seed-founder"
+          ? s.body
+          : `${s.summary}\n\n（完整内容：你分享自己的经历后即可查看）`,
+      locked: s.id !== "seed-founder",
+    }),
+  );
+
+  return NextResponse.json({ stories: teaser, unlocked: false });
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const topic = body.topic as TemplateId;
+    if (!topicIds.has(topic)) {
+      return NextResponse.json({ error: "请选择有效模板主题" }, { status: 400 });
+    }
+    if (!body.honestyConfirmed) {
+      return NextResponse.json(
+        { error: "请勾选诚信声明：确认这是亲身经历" },
+        { status: 400 },
+      );
+    }
+    if (!body.title?.trim() || !body.body?.trim() || !body.industry?.trim()) {
+      return NextResponse.json(
+        { error: "请至少填写标题、相关行业，以及一句真话" },
+        { status: 400 },
+      );
+    }
+    if (String(body.body).trim().length < 40) {
+      return NextResponse.json(
+        { error: "内容太短，请把最小三项写具体一些" },
+        { status: 400 },
+      );
+    }
+
+    const email = String(body.email || "").trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: "邮箱格式不正确" }, { status: 400 });
+    }
+
+    const extraTopics = Array.isArray(body.extraTopics)
+      ? (body.extraTopics as string[]).filter((t) => topicIds.has(t as TemplateId) && t !== topic)
+      : [];
+
+    const attribution =
+      body.attribution && typeof body.attribution === "object"
+        ? {
+            from: String(body.attribution.from || "").slice(0, 64) || undefined,
+            video: String(body.attribution.video || "").slice(0, 128) || undefined,
+            topic: String(body.attribution.topic || "").slice(0, 64) || undefined,
+            capturedAt: body.attribution.capturedAt,
+          }
+        : undefined;
+
+    const { entry, verifyToken } = await createStory({
+      name: body.name || "",
+      industry: body.industry,
+      topic,
+      extraTopics: extraTopics as TemplateId[],
+      title: body.title,
+      body: body.body,
+      city: body.city,
+      years: body.years,
+      anonymous: Boolean(body.anonymous),
+      source: body.source || attribution?.from || "web",
+      email,
+      answers: body.answers,
+      honestyConfirmed: true,
+      attribution,
+    });
+
+    const origin = new URL(request.url).origin;
+    const verifyUrl = verifyToken
+      ? `${origin}/api/verify-email?token=${verifyToken}`
+      : undefined;
+
+    return NextResponse.json({
+      ok: true,
+      entry: {
+        id: entry.id,
+        status: entry.status,
+        title: entry.title,
+        topic: entry.topic,
+        trustLevel: entry.trustLevel,
+      },
+      verifyUrl,
+      message: "已收到，进入审核。",
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message === "HONESTY_REQUIRED") {
+      return NextResponse.json({ error: "请勾选诚信声明" }, { status: 400 });
+    }
+    return NextResponse.json({ error: "提交失败，请稍后重试" }, { status: 500 });
+  }
+}
