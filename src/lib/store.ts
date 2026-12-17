@@ -5,11 +5,38 @@ import { seedStories, type TemplateId } from "@/content/site";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import type {
   ReportReason,
+  StoryConsent,
   StoryEntry,
   StoryInput,
   TrustLevel,
 } from "@/lib/types";
 import type { Attribution } from "@/lib/attribution";
+import { experienceYearOf } from "@/lib/storyStructure";
+
+const CONSENT_KEY = "__consent";
+
+function packAnswers(
+  answers: Record<string, string> | undefined,
+  consent?: StoryConsent,
+): Record<string, string> | undefined {
+  const next = { ...(answers || {}) };
+  if (consent) {
+    next[CONSENT_KEY] = JSON.stringify(consent);
+  }
+  return Object.keys(next).length ? next : undefined;
+}
+
+function unpackConsent(
+  answers?: Record<string, string> | null,
+): StoryConsent | undefined {
+  const raw = answers?.[CONSENT_KEY];
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as StoryConsent;
+  } catch {
+    return undefined;
+  }
+}
 
 const dataDir = path.join(process.cwd(), "data");
 const dataFile = path.join(dataDir, "entries.json");
@@ -56,6 +83,7 @@ function normalizeSeed(): StoryEntry[] {
 }
 
 function rowToEntry(row: DbRow): StoryEntry {
+  const answers = row.answers || undefined;
   return {
     id: row.id,
     name: row.name,
@@ -74,7 +102,8 @@ function rowToEntry(row: DbRow): StoryEntry {
     emailVerified: Boolean(row.email_verified),
     email: row.email || undefined,
     verifyToken: row.verify_token || undefined,
-    answers: row.answers || undefined,
+    answers,
+    consent: unpackConsent(answers),
     attribution: row.attribution || undefined,
     source: row.source || undefined,
     reportCount: row.report_count || 0,
@@ -101,7 +130,7 @@ function entryToRow(entry: StoryEntry) {
     email_verified: entry.emailVerified,
     email: entry.email || null,
     verify_token: entry.verifyToken || null,
-    answers: entry.answers || null,
+    answers: packAnswers(entry.answers, entry.consent) || null,
     attribution: entry.attribution || null,
     source: entry.source || null,
     report_count: entry.reportCount || 0,
@@ -114,6 +143,27 @@ function filterTopic(list: StoryEntry[], topic?: TemplateId) {
   return list.filter(
     (e) => e.topic === topic || (e.extraTopics || []).includes(topic),
   );
+}
+
+function filterList(
+  list: StoryEntry[],
+  options?: { topic?: TemplateId; industry?: string; year?: string },
+) {
+  let next = filterTopic(list, options?.topic);
+  const industry = options?.industry?.trim().toLowerCase();
+  if (industry) {
+    next = next.filter(
+      (e) =>
+        e.industry.toLowerCase().includes(industry) ||
+        e.title.toLowerCase().includes(industry) ||
+        (e.answers?.industryName || "").toLowerCase().includes(industry),
+    );
+  }
+  const year = options?.year?.trim();
+  if (year) {
+    next = next.filter((e) => experienceYearOf(e) === year);
+  }
+  return next;
 }
 
 function mergeSeed(list: StoryEntry[]): StoryEntry[] {
@@ -158,6 +208,8 @@ async function writeUserEntries(entries: StoryEntry[]): Promise<void> {
 export async function listStories(options?: {
   includePending?: boolean;
   topic?: TemplateId;
+  industry?: string;
+  year?: string;
 }): Promise<StoryEntry[]> {
   let list: StoryEntry[];
 
@@ -175,7 +227,7 @@ export async function listStories(options?: {
     }
   }
 
-  return filterTopic(list, options?.topic).sort(
+  return filterList(list, options).sort(
     (a, b) => +new Date(b.createdAt) - +new Date(a.createdAt),
   );
 }
@@ -255,13 +307,16 @@ export async function createStory(
   input: StoryInput,
 ): Promise<{ entry: StoryEntry; verifyToken?: string }> {
   if (!input.honestyConfirmed) throw new Error("HONESTY_REQUIRED");
+  if (!input.consent?.publish) throw new Error("CONSENT_REQUIRED");
 
   const email = input.email?.trim().toLowerCase() || "";
   const verifyToken = email ? randomBytes(16).toString("hex") : undefined;
+  const anonymous =
+    Boolean(input.anonymous) || Boolean(input.consent.anonymousPublish);
 
   const entry: StoryEntry = {
     id: `e_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    name: input.anonymous ? "匿名灯塔" : input.name.trim() || "匿名灯塔",
+    name: anonymous ? "匿名灯塔" : input.name.trim() || "匿名灯塔",
     industry: input.industry.trim(),
     topic: input.topic,
     extraTopics: (input.extraTopics || []).filter((t) => t !== input.topic),
@@ -270,11 +325,12 @@ export async function createStory(
     body: input.body.trim(),
     city: (input.city || "未填写").trim(),
     years: (input.years || "未填写").trim(),
-    anonymous: Boolean(input.anonymous),
+    anonymous,
     status: "pending",
     createdAt: new Date().toISOString(),
     source: input.source || input.attribution?.from || "web",
-    answers: input.answers,
+    answers: packAnswers(input.answers, input.consent),
+    consent: input.consent,
     honestyConfirmed: true,
     trustLevel: "anonymous",
     emailVerified: false,

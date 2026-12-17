@@ -1,29 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --night: #12100e;
-  --night-2: #1c1814;
-  --ink: #2c261f;
-  --paper: #f3eee4;
-  --paper-2: #e8e0d2;
-  --lamp: #e6a93a;
-  --lamp-soft: #f2c56b;
-  --mist: #9a9083;
-  --line: rgba(230, 169, 58, 0.28);
+  --cream: #f3eee4;
+  --cream-deep: #e9e1d2;
+  --forest: #263d35;
+  --forest-hover: #1e3029;
+  --ink: #1c211e;
+  --muted: #5c6560;
+  --card: #ffffff;
+  --clay: #b77d54;
+  --line: rgba(38, 61, 53, 0.14);
   --ok: #3d7a5a;
+  /* legacy aliases used by older form bits */
+  --night: #f3eee4;
+  --night-2: #ffffff;
+  --paper: #1c211e;
+  --paper-2: #3a423d;
+  --lamp: #263d35;
+  --lamp-soft: #b77d54;
+  --mist: #5c6560;
 }
 
 @theme inline {
+  --color-cream: var(--cream);
+  --color-cream-deep: var(--cream-deep);
+  --color-forest: var(--forest);
+  --color-forest-hover: var(--forest-hover);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-clay: var(--clay);
+  --color-line: var(--line);
+  --color-ok: var(--ok);
   --color-night: var(--night);
   --color-night-2: var(--night-2);
-  --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
   --color-lamp: var(--lamp);
   --color-lamp-soft: var(--lamp-soft);
   --color-mist: var(--mist);
-  --color-line: var(--line);
-  --color-ok: var(--ok);
   --font-sans: var(--font-sans);
   --font-serif: var(--font-serif);
 }
@@ -39,45 +54,52 @@ html {
 body {
   margin: 0;
   min-height: 100%;
-  background: var(--night);
-  color: var(--paper);
+  background: var(--cream);
+  color: var(--ink);
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--lamp) 55%, white);
-  color: var(--night);
+  background: color-mix(in oklab, var(--forest) 35%, white);
+  color: var(--cream);
 }
 
 a {
   color: inherit;
 }
 
-.lamp-glow {
-  background:
-    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(230, 169, 58, 0.22), transparent 55%),
-    radial-gradient(ellipse 50% 40% at 80% 20%, rgba(230, 169, 58, 0.08), transparent 50%),
-    var(--night);
-}
-
-.paper-panel {
-  background: var(--paper);
+.site-shell {
+  background: var(--cream);
   color: var(--ink);
 }
 
 .fade-up {
-  animation: fade-up 0.7s ease both;
+  animation: fade-up 0.65s ease both;
 }
 
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+.lamp-dot {
+  animation: flicker 3.2s ease-in-out infinite;
+}
+
+/* 深绿底必须用浅色字，避免 text-cream 未生效时看不清 */
+.btn-forest {
+  background-color: var(--forest);
+  color: #f7f3ea !important;
+}
+.btn-forest:hover {
+  background-color: var(--forest-hover);
+  color: #ffffff !important;
 }
 
 @keyframes flicker {
@@ -86,10 +108,6 @@ a {
     opacity: 1;
   }
   50% {
-    opacity: 0.72;
+    opacity: 0.75;
   }
-}
-
-.lamp-dot {
-  animation: flicker 3.2s ease-in-out infinite;
 }

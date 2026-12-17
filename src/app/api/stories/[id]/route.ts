@@ -3,12 +3,10 @@ import { getSimilarStories, getStoryById } from "@/lib/store";
 import { toPublicStory } from "@/lib/trust";
 
 export async function GET(
-  request: Request,
+  _request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
   const { id } = await ctx.params;
-  const { searchParams } = new URL(request.url);
-  const unlocked = searchParams.get("unlocked") === "1";
 
   const story = await getStoryById(id);
   if (!story) {
@@ -33,32 +31,11 @@ export async function GET(
     );
   }
 
-  const locked = !unlocked && story.id !== "seed-founder";
-  const publicStory = toPublicStory(story, {
-    locked,
-    body: locked
-      ? `${story.summary}\n\n（完整内容：点亮一盏灯后可查看）`
-      : story.body,
-  });
-
+  const publicStory = toPublicStory(story, { locked: false });
   const similar = await getSimilarStories(story.topic, story.id, 3);
 
   return NextResponse.json({
     story: publicStory,
-    similar: similar.map((s) => {
-      const row = toPublicStory(s, {
-        locked: !unlocked && s.id !== "seed-founder",
-      });
-      return {
-        id: row.id,
-        title: row.title,
-        summary: row.summary,
-        topic: row.topic,
-        industry: row.industry,
-        trustLevel: row.trustLevel,
-        trustLabel: row.trustLabel,
-        status: row.status,
-      };
-    }),
+    similar: similar.map((s) => toPublicStory(s, { locked: false })),
   });
 }

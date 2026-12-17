@@ -1,9 +1,15 @@
 import type { PublicStory, StoryEntry, TrustLevel } from "@/lib/types";
 
 export const TRUST_LABELS: Record<TrustLevel, string> = {
-  anonymous: "匿名 · 未验证",
-  email: "已验证联系方式",
-  founder: "站长核对",
+  anonymous: "本人自述 · 未独立核实",
+  email: "联系渠道已验证",
+  founder: "站长核对过关键点",
+};
+
+export const TRUST_HINTS: Record<TrustLevel, string> = {
+  anonymous: "投稿者声称是亲身经历，站方未做额外核实。",
+  email: "已确认能联系到投稿者；不等于经历内容全部属实。",
+  founder: "站长核对过部分关键点；仍非司法级鉴定。",
 };
 
 export function trustLabelOf(entry: Pick<StoryEntry, "trustLevel">): string {

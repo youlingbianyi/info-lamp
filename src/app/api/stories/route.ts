@@ -2,34 +2,35 @@ import { NextResponse } from "next/server";
 import { templates, type TemplateId } from "@/content/site";
 import { resolveTopicParam } from "@/lib/attribution";
 import { createStory, listStories } from "@/lib/store";
+import type { StoryConsent } from "@/lib/types";
 import { toPublicStory } from "@/lib/trust";
 
 const topicIds = new Set(templates.map((t) => t.id));
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const unlocked = searchParams.get("unlocked") === "1";
   const topic = resolveTopicParam(searchParams.get("topic"));
-  const stories = await listStories({ topic });
+  const industry = searchParams.get("industry") || undefined;
+  const year = searchParams.get("year") || undefined;
+  const stories = await listStories({ topic, industry, year });
 
-  if (unlocked) {
-    return NextResponse.json({
-      stories: stories.map((s) => toPublicStory(s)),
-      unlocked: true,
-    });
-  }
+  return NextResponse.json({
+    stories: stories.map((s) => toPublicStory(s)),
+    unlocked: true,
+    count: stories.length,
+  });
+}
 
-  const teaser = stories.map((s) =>
-    toPublicStory(s, {
-      body:
-        s.id === "seed-founder"
-          ? s.body
-          : `${s.summary}\n\n（完整内容：你分享自己的经历后即可查看）`,
-      locked: s.id !== "seed-founder",
-    }),
-  );
-
-  return NextResponse.json({ stories: teaser, unlocked: false });
+function parseConsent(raw: unknown): StoryConsent | null {
+  if (!raw || typeof raw !== "object") return null;
+  const c = raw as Record<string, unknown>;
+  return {
+    publish: Boolean(c.publish),
+    anonymousPublish: Boolean(c.anonymousPublish),
+    contentReuse: Boolean(c.contentReuse),
+    contactOk: Boolean(c.contactOk),
+    analyticsOk: Boolean(c.analyticsOk),
+  };
 }
 
 export async function POST(request: Request) {
@@ -45,15 +46,24 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+
+    const consent = parseConsent(body.consent);
+    if (!consent?.publish) {
+      return NextResponse.json(
+        { error: "请确认同意公开经历（可选择匿名）" },
+        { status: 400 },
+      );
+    }
+
     if (!body.title?.trim() || !body.body?.trim() || !body.industry?.trim()) {
       return NextResponse.json(
-        { error: "请至少填写标题、相关行业，以及一句真话" },
+        { error: "请至少填写标题、相关行业，以及经历四块内容" },
         { status: 400 },
       );
     }
     if (String(body.body).trim().length < 40) {
       return NextResponse.json(
-        { error: "内容太短，请把最小三项写具体一些" },
+        { error: "内容太短，请把经历四块写具体一些" },
         { status: 400 },
       );
     }
@@ -64,7 +74,9 @@ export async function POST(request: Request) {
     }
 
     const extraTopics = Array.isArray(body.extraTopics)
-      ? (body.extraTopics as string[]).filter((t) => topicIds.has(t as TemplateId) && t !== topic)
+      ? (body.extraTopics as string[]).filter(
+          (t) => topicIds.has(t as TemplateId) && t !== topic,
+        )
       : [];
 
     const attribution =
@@ -86,12 +98,13 @@ export async function POST(request: Request) {
       body: body.body,
       city: body.city,
       years: body.years,
-      anonymous: Boolean(body.anonymous),
+      anonymous: Boolean(body.anonymous) || consent.anonymousPublish,
       source: body.source || attribution?.from || "web",
       email,
       answers: body.answers,
       honestyConfirmed: true,
       attribution,
+      consent,
     });
 
     const origin = new URL(request.url).origin;
@@ -115,6 +128,12 @@ export async function POST(request: Request) {
     if (err instanceof Error && err.message === "HONESTY_REQUIRED") {
       return NextResponse.json({ error: "请勾选诚信声明" }, { status: 400 });
     }
+    if (err instanceof Error && err.message === "CONSENT_REQUIRED") {
+      return NextResponse.json(
+        { error: "请确认同意公开经历" },
+        { status: 400 },
+      );
+    }
     console.error("[stories POST]", err);
     const detail =
       err && typeof err === "object" && "message" in err
@@ -122,7 +141,6 @@ export async function POST(request: Request) {
         : err instanceof Error
           ? err.message
           : "unknown";
-    // 便于排查：密钥未生效、表未建、新密钥格式不兼容等
     return NextResponse.json(
       {
         error: "提交失败，请稍后重试",

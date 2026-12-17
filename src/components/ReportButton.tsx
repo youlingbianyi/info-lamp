@@ -40,55 +40,58 @@ export function ReportButton({ storyId }: { storyId: string }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-xs text-mist underline-offset-2 hover:text-paper-2 hover:underline"
+          className="text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
         >
           举报这条内容
         </button>
       ) : (
-        <div className="rounded-lg border border-white/10 bg-night p-3 space-y-2">
-          <p className="text-xs text-mist">选择原因（同一设备对同一条只能举报一次）</p>
+        <div className="space-y-2 rounded-lg border border-line bg-card p-3">
+          <p className="text-xs text-muted">
+            选择原因（同一设备对同一条只能举报一次）
+          </p>
           <div className="flex flex-wrap gap-2">
             {REPORT_REASONS.map((r) => (
               <button
                 key={r.id}
                 type="button"
                 onClick={() => setReason(r.id)}
-                className={`rounded-full border px-2.5 py-1 text-xs ${
+                className={`rounded-full border px-2 py-1 text-xs ${
                   reason === r.id
-                    ? "border-lamp/50 text-lamp-soft"
-                    : "border-white/15 text-mist"
+                    ? "border-forest bg-forest/10 text-forest"
+                    : "border-line text-muted"
                 }`}
               >
                 {r.label}
               </button>
             ))}
           </div>
-          <input
+          <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="补充说明（可选）"
-            className="w-full rounded-md border border-white/10 bg-night-2 px-2 py-1.5 text-xs outline-none focus:border-lamp"
+            rows={2}
+            placeholder="补充说明（选填）"
+            className="w-full rounded border border-line bg-cream px-2 py-1.5 text-sm outline-none focus:border-forest"
           />
           <div className="flex gap-2">
             <button
               type="button"
               disabled={loading}
               onClick={submit}
-              className="rounded-md bg-lamp px-3 py-1.5 text-xs font-medium text-night disabled:opacity-60"
+              className="btn-forest rounded px-3 py-1.5 text-xs disabled:opacity-60"
             >
-              {loading ? "提交中…" : "确认举报"}
+              {loading ? "提交中…" : "提交举报"}
             </button>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-md border border-white/15 px-3 py-1.5 text-xs"
+              className="rounded border border-line px-3 py-1.5 text-xs"
             >
               取消
             </button>
           </div>
         </div>
       )}
-      {msg ? <p className="mt-2 text-xs text-mist">{msg}</p> : null}
+      {msg ? <p className="mt-2 text-xs text-muted">{msg}</p> : null}
     </div>
   );
 }
